@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HTML 비교 뷰어</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1b2333;--ink2:#5b6475;--line:#dfe3ea;--blue:#2f6fed;--blue-tint:#e8effd;--red:#e5484d}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Pretendard","Noto Sans KR","Segoe UI",sans-serif}
+button,select{font:inherit;color:inherit}
+header{flex:none;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+h1{margin:0 8px 0 0;font-size:16px;font-weight:700}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer;line-height:1.2}
+.btn:hover{background:var(--bg)}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+.btn.pri:hover{background:#255fd1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-right:1px solid var(--line);background:var(--card);padding:6px 12px;cursor:pointer;line-height:1.2}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--blue-tint);color:var(--blue);font-weight:700}
+.lbl{font-size:12px;color:var(--ink2);margin-left:6px}
+.sp{flex:1}
+#tabs{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;max-width:260px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 6px 5px 12px;cursor:pointer;line-height:1.2}
+.chip:hover{background:var(--bg)}
+.chip.a{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+.chip.b{background:#fff3e0;border-color:#f0b36a;color:#8a4b00;font-weight:700}
+.chip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .tag{flex:none;font-size:11px;font-weight:700;opacity:.85}
+.chip .x{flex:none;width:18px;height:18px;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer;line-height:1;padding:0;opacity:.7}
+.chip .x:hover{opacity:1;background:rgba(0,0,0,.15)}
+main{flex:1;min-height:0;display:flex;gap:10px;padding:10px}
+.pane{flex:1 1 0;min-width:0;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.phead{flex:none;display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:12px;color:var(--ink2)}
+.phead select{max-width:60%;border:1px solid var(--line);border-radius:6px;padding:3px 6px;background:var(--card)}
+.phead .meta{margin-left:auto;white-space:nowrap}
+.pbody{position:relative;flex:1;min-height:0;overflow:auto;background:repeating-conic-gradient(#f1f2f5 0 25%,#fff 0 50%) 0 0/16px 16px}
+.pbody .box{position:relative;margin:0 auto;background:#fff}
+.pbody iframe{position:absolute;left:0;top:0;border:0;background:#fff;transform-origin:0 0}
+#empty{flex:1;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;border:2px dashed var(--line);border-radius:16px;color:var(--ink2);text-align:center;padding:24px}
+#empty strong{font-size:18px;color:var(--ink)}
+#drop{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(47,111,237,.14);border:4px dashed var(--blue);color:var(--blue);font-size:22px;font-weight:700;pointer-events:none}
+body.dragging #drop{display:flex}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1b2333;color:#fff;border-radius:8px;padding:8px 14px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60}
+#toast.on{opacity:.95}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>HTML 비교 뷰어</h1>
+    <button class="btn pri" id="add" type="button">HTML 파일 추가</button>
+    <input id="file" type="file" accept=".html,.htm,text/html" multiple hidden>
+    <span class="lbl">파일을 이 화면에 끌어다 놓아도 돼요. 같은 이름으로 다시 올리면 그 파일이 새 버전으로 바뀌어요.</span>
+    <span class="sp"></span>
+    <button class="btn" id="clear" type="button">전체 비우기</button>
+  </div>
+  <div id="tabs" aria-label="올린 파일 목록"></div>
+  <div class="row">
+    <span class="lbl">보기</span>
+    <div class="seg" id="mode"><button type="button" data-v="single" class="on">하나씩</button><button type="button" data-v="split">나란히 비교</button></div>
+    <span class="lbl">화면 폭</span>
+    <div class="seg" id="vp"><button type="button" data-v="pc" class="on">PC 1200</button><button type="button" data-v="mo">모바일 390</button><button type="button" data-v="fit">창 폭 그대로</button></div>
+    <span class="sp"></span>
+    <button class="btn" id="prev" type="button" title="←">◀ 이전</button>
+    <button class="btn" id="next" type="button" title="→">다음 ▶</button>
+    <button class="btn" id="reload" type="button">새로고침</button>
+  </div>
+</header>
+<main id="stage"></main>
+<div id="drop">여기에 HTML 파일을 놓으세요</div>
+<div id="toast" role="status"></div>
+
+<script>
+(function(){
+  var KEY='html-compare.files.v1';
+  var files=[];            // {id,name,size,html,ver}
+  var st={mode:'single',vp:'pc',a:null,b:null};
+  var seq=0;
+
+  var $=function(s){return document.querySelector(s)};
+  var tabs=$('#tabs'),stage=$('#stage'),input=$('#file'),toastEl=$('#toast');
+
+  function toast(msg){toastEl.textContent=msg;toastEl.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){toastEl.classList.remove('on')},2200)}
+  function kb(n){return n<1024?n+'B':(n/1024).toFixed(n<10240?1:0)+'KB'}
+  function byId(id){for(var i=0;i<files.length;i++)if(files[i].id===id)return files[i];return null}
+
+  /* ---------- 저장/복원 (브라우저 localStorage, 실패해도 동작) ---------- */
+  function save(){try{localStorage.setItem(KEY,JSON.stringify({files:files,st:st,seq:seq}))}catch(e){toast('브라우저에 저장하지 못했어요 (용량 부족). 이 탭을 닫으면 목록이 사라져요.')}}
+  function load(){try{var d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.files){files=d.files;seq=d.seq||files.length;if(d.st){st.mode=d.st.mode||'single';st.vp=d.st.vp||'pc';st.a=d.st.a;st.b=d.st.b}}}catch(e){}}
+
+  /* ---------- 문서 감싸기 ---------- */
+  function wrap(html){
+    if(/<html[\s>]/i.test(html)||/<!doctype/i.test(html))return html; // 전체 문서면 그대로
+    // CMS 조각(html/head/body 없음)이면 최소 문서로 감싼다
+    return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}</style></head><body>'+html+'</body></html>';
+  }
+
+  /* ---------- 파일 추가 ---------- */
+  function addFiles(list){
+    var arr=[].slice.call(list).filter(function(f){return /\.(html?|htm)$/i.test(f.name)||f.type==='text/html'});
+    if(!arr.length){toast('HTML 파일만 올릴 수 있어요.');return}
+    var done=0,added=0,updated=0,lastId=null;
+    arr.forEach(function(f){
+      var r=new FileReader();
+      r.onload=function(){
+        var ex=null;files.forEach(function(x){if(x.name===f.name)ex=x});
+        if(ex){ex.html=r.result;ex.size=f.size;ex.ver=(ex.ver||1)+1;updated++;lastId=ex.id}
+        else{var o={id:'f'+(++seq),name:f.name,size:f.size,html:r.result,ver:1};files.push(o);added++;lastId=o.id}
+        if(++done===arr.length)finish();
+      };
+      r.onerror=function(){if(++done===arr.length)finish()};
+      r.readAsText(f,'utf-8');
+    });
+    function finish(){
+      if(lastId&&(!st.a||!byId(st.a)||added))st.a=lastId;
+      if(!st.b||!byId(st.b))st.b=files.length>1?files[files.length-2].id:null;
+      render(true);save();
+      toast((added?added+'개 추가':'')+(added&&updated?', ':'')+(updated?updated+'개 새 버전으로 교체':''));
+    }
+  }
+
+  /* ---------- 렌더 ---------- */
+  function normalize(){
+    if(!files.length){st.a=st.b=null;return}
+    if(!byId(st.a))st.a=files[0].id;
+    if(!byId(st.b))st.b=files[Math.min(1,files.length-1)].id;
+  }
+  function renderTabs(){
+    tabs.textContent='';
+    files.forEach(function(f){
+      var c=document.createElement('span');c.className='chip'+(f.id===st.a?' a':'')+(st.mode==='split'&&f.id===st.b?' b':'');
+      c.title=f.name+' · '+kb(f.size)+(f.ver>1?' · v'+f.ver:'')+(st.mode==='split'?'\n클릭: 왼쪽(A) / Shift+클릭: 오른쪽(B)':'');
+      var nm=document.createElement('span');nm.className='nm';nm.textContent=f.name;c.appendChild(nm);
+      if(st.mode==='split'&&(f.id===st.a||f.id===st.b)){var t=document.createElement('span');t.className='tag';t.textContent=f.id===st.a?'A':'B';c.appendChild(t)}
+      var x=document.createElement('button');x.type='button';x.className='x';x.textContent='×';x.setAttribute('aria-label',f.name+' 지우기');
+      x.addEventListener('click',function(e){e.stopPropagation();files=files.filter(function(z){return z.id!==f.id});normalize();render(true);save()});
+      c.appendChild(x);
+      c.addEventListener('click',function(e){if(st.mode==='split'&&e.shiftKey)st.b=f.id;else st.a=f.id;render(false);save()});
+      tabs.appendChild(c);
+    });
+  }
+  function paneEl(which){
+    var p=document.createElement('div');p.className='pane';p.dataset.w=which;
+    var h=document.createElement('div');h.className='phead';
+    if(st.mode==='split'){var lb=document.createElement('b');lb.textContent=which==='a'?'A':'B';h.appendChild(lb)}
+    var sel=document.createElement('select');
+    files.forEach(function(f){var o=document.createElement('option');o.value=f.id;o.textContent=f.name;sel.appendChild(o)});
+    sel.value=st[which];
+    sel.addEventListener('change',function(){st[which]=sel.value;render(false);save()});
+    h.appendChild(sel);
+    var m=document.createElement('span');m.className='meta';h.appendChild(m);
+    var b=document.createElement('div');b.className='pbody';
+    var box=document.createElement('div');box.className='box';
+    var fr=document.createElement('iframe');
+    fr.setAttribute('sandbox','allow-scripts allow-popups allow-forms');
+    fr.title='미리보기 '+which.toUpperCase();
+    box.appendChild(fr);b.appendChild(box);p.appendChild(h);p.appendChild(b);
+    return p;
+  }
+  function fillFrame(p){
+    var f=byId(st[p.dataset.w]);var fr=p.querySelector('iframe');
+    if(!f)return;
+    var key=f.id+':'+f.ver;
+    if(fr.dataset.k!==key){fr.dataset.k=key;fr.srcdoc=wrap(f.html)}
+  }
+  function layout(){
+    var vpw={pc:1200,mo:390}[st.vp];
+    [].forEach.call(stage.querySelectorAll('.pane'),function(p){
+      var b=p.querySelector('.pbody'),box=p.querySelector('.box'),fr=p.querySelector('iframe'),meta=p.querySelector('.meta');
+      var bw=b.clientWidth,bh=b.clientHeight;
+      var w=vpw||bw,s=Math.min(1,bw/w);
+      fr.style.width=w+'px';fr.style.height=Math.ceil(bh/s)+'px';fr.style.transform='scale('+s+')';
+      box.style.width=Math.round(w*s)+'px';box.style.height=bh+'px';
+      var f=byId(st[p.dataset.w]);
+      meta.textContent=(f?kb(f.size)+(f.ver>1?' · v'+f.ver:'')+' · ':'')+w+'px'+(s<1?' → '+Math.round(s*100)+'%':'');
+    });
+  }
+  function render(rebuild){
+    normalize();renderTabs();
+    $('#mode').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x.dataset.v===st.mode)});
+    $('#vp').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x.dataset.v===st.vp)});
+    var want=files.length?(st.mode==='split'?['a','b']:['a']):[];
+    var have=[].map.call(stage.querySelectorAll('.pane'),function(p){return p.dataset.w}).join();
+    if(rebuild||have!==want.join()||!files.length||stage.querySelector('#empty')){
+      stage.textContent='';
+      if(!files.length){
+        var e=document.createElement('div');e.id='empty';e.style.display='flex';
+        e.innerHTML='<strong>HTML 파일을 올려 보세요</strong><span>여러 개를 한 번에 올리고, 위 버튼으로 넘겨가며 비교할 수 있어요.<br>CMS 조각(html·head·body 태그 없는 코드)도 그대로 열려요.</span>';
+        var bt=document.createElement('button');bt.type='button';bt.className='btn pri';bt.textContent='HTML 파일 추가';bt.addEventListener('click',function(){input.click()});
+        e.appendChild(bt);stage.appendChild(e);return;
+      }
+      want.forEach(function(w){stage.appendChild(paneEl(w))});
+    } else {
+      [].forEach.call(stage.querySelectorAll('.pane'),function(p){var s=p.querySelector('select');if(s)s.value=st[p.dataset.w]});
+    }
+    [].forEach.call(stage.querySelectorAll('.pane'),fillFrame);
+    layout();
+  }
+
+  /* ---------- 이벤트 ---------- */
+  $('#add').addEventListener('click',function(){input.click()});
+  input.addEventListener('change',function(){if(input.files.length)addFiles(input.files);input.value=''});
+  $('#clear').addEventListener('click',function(){if(!files.length)return;files=[];st.a=st.b=null;render(true);save();toast('목록을 비웠어요.')});
+  $('#mode').addEventListener('click',function(e){var v=e.target.dataset&&e.target.dataset.v;if(!v)return;st.mode=v;render(true);save()});
+  $('#vp').addEventListener('click',function(e){var v=e.target.dataset&&e.target.dataset.v;if(!v)return;st.vp=v;render(false);save()});
+  function step(d){if(files.length<2)return;var i=0;files.forEach(function(f,n){if(f.id===st.a)i=n});st.a=files[(i+d+files.length)%files.length].id;render(false);save()}
+  $('#prev').addEventListener('click',function(){step(-1)});
+  $('#next').addEventListener('click',function(){step(1)});
+  $('#reload').addEventListener('click',function(){[].forEach.call(stage.querySelectorAll('iframe'),function(fr){fr.dataset.k='';});render(false);toast('다시 불러왔어요.')});
+  document.addEventListener('keydown',function(e){
+    var t=e.target&&e.target.tagName;if(t==='SELECT'||t==='INPUT'||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(e.key==='ArrowLeft'){step(-1);e.preventDefault()}else if(e.key==='ArrowRight'){step(1);e.preventDefault()}
+  });
+  window.addEventListener('resize',layout);
+
+  var dc=0;
+  window.addEventListener('dragenter',function(e){if(e.dataTransfer&&[].indexOf.call(e.dataTransfer.types,'Files')>=0){dc++;document.body.classList.add('dragging')}});
+  window.addEventListener('dragleave',function(){dc=Math.max(0,dc-1);if(!dc)document.body.classList.remove('dragging')});
+  window.addEventListener('dragover',function(e){e.preventDefault()});
+  window.addEventListener('drop',function(e){e.preventDefault();dc=0;document.body.classList.remove('dragging');if(e.dataTransfer&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files)});
+
+  load();render(true);
+})();
+</script>
+</body>
+</html>
